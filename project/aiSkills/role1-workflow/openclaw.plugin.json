@@ -1,0 +1,16 @@
+{
+  "id": "role1-workflow",
+  "name": "role1-workflow",
+  "version": "1.0.0",
+  "description": "顶级工作流技能组 - 始终触发，负责任务追踪和记忆管理",
+  "author": "OpenClaw User",
+  "license": "MIT",
+  "configSchema": {},
+  "skills": [
+    {
+      "name": "role1-workflow",
+      "description": "任务追踪和记忆管理工作流",
+      "skill_md": "./SKILL.md"
+    }
+  ]
+}

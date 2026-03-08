@@ -1,0 +1,22 @@
+{
+  "name": "role1-workflow",
+  "version": "1.0.0",
+  "description": "Top-level workflow skill group for OpenClaw",
+  "main": "index.ts",
+  "type": "module",
+  "dependencies": {
+    "node-fetch": "^3.3.0"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "openclaw",
+    "skill",
+    "workflow",
+    "task-tracker",
+    "memory-keeper"
+  ],
+  "author": "OpenClaw User",
+  "license": "MIT"
+}
