@@ -1,0 +1,14 @@
+{
+  "id": "mem_1772055988_3400",
+  "content": "测试记忆：role1-workflow 任务追踪测试",
+  "category": "tasks",
+  "tags": [
+    "test",
+    "task-tracker"
+  ],
+  "metadata": {
+    "source": "test",
+    "task_intent_score": 80
+  },
+  "timestamp": "2026-02-26T05:46:28.838673"
+}

@@ -1,0 +1,41 @@
+{
+  "version": "1.0",
+  "created_at": "2026-02-25T06:54:04.807757",
+  "last_updated": "2026-02-25T06:55:27.059044",
+  "categories": {
+    "preferences": {
+      "count": 0,
+      "last_updated": null
+    },
+    "conversations": {
+      "count": 2,
+      "last_updated": "2026-02-25T06:55:27.058887"
+    },
+    "knowledge": {
+      "count": 0,
+      "last_updated": null
+    },
+    "tasks": {
+      "count": 0,
+      "last_updated": null
+    },
+    "context": {
+      "count": 0,
+      "last_updated": null
+    }
+  },
+  "memories": [
+    {
+      "id": "fd00a24acb36cc43",
+      "category": "conversations",
+      "timestamp": "2026-02-25T06:54:06.986974",
+      "content_preview": "测试记忆内容"
+    },
+    {
+      "id": "2fedacbdde193683",
+      "category": "conversations",
+      "timestamp": "2026-02-25T06:55:27.058887",
+      "content_preview": "测试记忆 Wed Feb 25 06:55:27 AM CST 2026"
+    }
+  ]
+}

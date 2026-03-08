@@ -1,0 +1,9 @@
+{
+  "memuEndpoint": "http://127.0.0.1:8000",
+  "categories": ["conversations", "tasks", "context"],
+  "tags": {
+    "question": ["?", "询问", "如何", "什么", "为什么"],
+    "task": ["帮我", "完成", "创建", "编写", "部署"],
+    "code": ["代码", "编程", "function", "class", "import"]
+  }
+}

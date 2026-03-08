@@ -1,0 +1,224 @@
+{
+  "name": "电商选品分析工作流 - 2025 (本地测试版)",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "localFile",
+        "localFile": "/smpoo_code/aiUse/docs/n8n-ecommerce-analysis/data/sample-ecommerce-data.json",
+        "options": {
+          "json": true
+        }
+      },
+      "id": "read-local-data",
+      "name": "Read Local Data",
+      "type": "n8n-nodes-base.readBinaryFile",
+      "typeVersion": 1,
+      "position": [0, 300],
+      "description": "读取本地电商数据文件"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 数据清洗和预处理\nconst fs = require('fs');\nconst path = require('path');\n\n// 读取 JSON 数据\nconst dataPath = '/smpoo_code/aiUse/docs/n8n-ecommerce-analysis/data/sample-ecommerce-data.json';\nconst rawData = JSON.parse(fs.readFileSync(dataPath, 'utf8'));\n\n// 清洗逻辑\nconst cleanedData = rawData.map(item => ({\n  productId: item.product_id || 'UNKNOWN',\n  productName: item.product_name || 'Unknown Product',\n  category: item.category || 'Uncategorized',\n  price: parseFloat(item.price) || 0,\n  salesVolume: parseInt(item.sales_volume) || 0,\n  revenue: parseFloat(item.revenue) || 0,\n  rating: parseFloat(item.rating) || 0,\n  reviewCount: parseInt(item.review_count) || 0,\n  transactionDate: item.transaction_date || new Date().toISOString(),\n  platform: item.platform || 'Unknown',\n  region: item.region || 'Unknown'\n}));\n\n// 过滤无效数据\nconst validData = cleanedData.filter(item => \n  item.productId !== 'UNKNOWN' && \n  item.salesVolume > 0 &&\n  item.price > 0\n);\n\nreturn validData.map(item => ({ json: item }));"
+      },
+      "id": "data-cleaning",
+      "name": "Data Cleaning",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "description": "清洗和标准化交易数据"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 数据聚合和分析\nconst inputData = $input.all();\n\n// 按品类聚合\nconst categoryStats = {};\ninputData.forEach(item => {\n  const cat = item.json.category;\n  if (!categoryStats[cat]) {\n    categoryStats[cat] = {\n      category: cat,\n      totalSales: 0,\n      totalRevenue: 0,\n      avgPrice: 0,\n      avgRating: 0,\n      productCount: 0,\n      prices: [],\n      ratings: [],\n      platforms: new Set(),\n      regions: new Set()\n    };\n  }\n  categoryStats[cat].totalSales += item.json.salesVolume;\n  categoryStats[cat].totalRevenue += item.json.revenue;\n  categoryStats[cat].prices.push(item.json.price);\n  categoryStats[cat].ratings.push(item.json.rating);\n  categoryStats[cat].productCount++;\n  categoryStats[cat].platforms.add(item.json.platform);\n  categoryStats[cat].regions.add(item.json.region);\n});\n\n// 计算平均值\nObject.values(categoryStats).forEach(stat => {\n  stat.avgPrice = stat.prices.reduce((a, b) => a + b, 0) / stat.prices.length;\n  stat.avgRating = stat.ratings.reduce((a, b) => a + b, 0) / stat.ratings.length;\n  stat.avgPrice = Math.round(stat.avgPrice * 100) / 100;\n  stat.avgRating = Math.round(stat.avgRating * 2) / 2;\n  stat.platforms = Array.from(stat.platforms);\n  stat.regions = Array.from(stat.regions);\n});\n\n// 按销量排序\nconst sortedCategories = Object.values(categoryStats)\n  .sort((a, b) => b.totalSales - a.totalSales);\n\n// 计算总体统计\nconst totalRevenue = sortedCategories.reduce((sum, cat) => sum + cat.totalRevenue, 0);\nconst totalSales = sortedCategories.reduce((sum, cat) => sum + cat.totalSales, 0);\n\nreturn [{ json: { \n  categoryAnalysis: sortedCategories,\n  totalCategories: sortedCategories.length,\n  totalRevenue,\n  totalSales,\n  avgRevenuePerCategory: Math.round(totalRevenue / sortedCategories.length),\n  timestamp: new Date().toISOString()\n}}];"
+      },
+      "id": "data-aggregation",
+      "name": "Data Aggregation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300],
+      "description": "按品类聚合和统计分析"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 生成详细的市场分析报告\nconst data = $input.first().json;\nconst categories = data.categoryAnalysis;\n\n// 生成 TOP10 品类\nconst top10 = categories.slice(0, 10);\n\n// 计算价格带分析\nconst priceRanges = {\n  '低价位 (0-100 元)': categories.filter(c => c.avgPrice < 100),\n  '中低价位 (100-300 元)': categories.filter(c => c.avgPrice >= 100 && c.avgPrice < 300),\n  '中高价位 (300-500 元)': categories.filter(c => c.avgPrice >= 300 && c.avgPrice < 500),\n  '高价位 (500 元以上)': categories.filter(c => c.avgPrice >= 500)\n};\n\n// 生成报告内容\nconst report = {\n  summary: {\n    totalCategories: data.totalCategories,\n    totalRevenue: data.totalRevenue.toLocaleString('zh-CN'),\n    totalSales: data.totalSales.toLocaleString('zh-CN'),\n    avgRevenuePerCategory: data.avgRevenuePerCategory.toLocaleString('zh-CN')\n  },\n  top10Categories: top10.map((cat, idx) => ({\n    rank: idx + 1,\n    category: cat.category,\n    salesVolume: cat.totalSales.toLocaleString('zh-CN'),\n    revenue: cat.totalRevenue.toLocaleString('zh-CN'),\n    avgPrice: cat.avgPrice,\n    avgRating: cat.avgRating,\n    productCount: cat.productCount\n  })),\n  priceRangeAnalysis: Object.entries(priceRanges).map(([range, cats]) => ({\n    range,\n    categoryCount: cats.length,\n    totalSales: cats.reduce((sum, c) => sum + c.totalSales, 0),\n    totalRevenue: cats.reduce((sum, c) => sum + c.totalRevenue, 0)\n  })),\n  insights: [\n    `销量最高的品类是「${top10[0]?.category}」，销量达 ${top10[0]?.totalSales.toLocaleString()} 件`,\n    `营收最高的品类是「${categories.sort((a,b) => b.totalRevenue - a.totalRevenue)[0]?.category}」`,\n    `平均评分最高的品类是「${categories.sort((a,b) => b.avgRating - a.avgRating)[0]?.category}」，评分为${categories.sort((a,b) => b.avgRating - a.avgRating)[0]?.avgRating}分`,\n    `中低价位 (100-300 元) 是主流价格带，覆盖${priceRanges['中低价位 (100-300 元)'].length}个品类`\n  ]\n};\n\nreturn [{ json: report }];"
+      },
+      "id": "market-analysis",
+      "name": "Market Analysis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 300],
+      "description": "生成市场分析报告"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "entries": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_NVIDIA_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"qwen/qwen3.5-397b-a17b\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"你是一位专业的电商数据分析师，擅长从交易数据中提取洞察和趋势。请分析以下电商数据并生成专业的选品分析报告。\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"请基于以下 2025 年电商数据进行分析：\\n\\n总体数据:\\n- 品类总数: {{ $json.summary.totalCategories }}\\n- 总营收: ¥{{ $json.summary.totalRevenue }}\\n- 总销量：{{ $json.summary.totalSales }} 件\\n- 平均品类营收：¥{{ $json.summary.avgRevenuePerCategory }}\\n\\nTOP10 热销品类:\\n{{ JSON.stringify($json.top10Categories, null, 2) }}\\n\\n价格带分析:\\n{{ JSON.stringify($json.priceRangeAnalysis, null, 2) }}\\n\\n关键洞察:\\n{{ $json.insights.join('\\n') }}\\n\\n请生成一份完整的选品分析报告，包含:\\n1. 市场概况和趋势分析\\n2. TOP10 热销品类深度分析\\n3. 价格带分布和最优价格区间建议\\n4. 增长潜力品类识别\\n5. 竞争格局分析\\n6. 具体选品建议和风险提示\"\n    }\n  ],\n  \"temperature\": 0.7,\n  \"max_tokens\": 4000\n}",
+        "options": {}
+      },
+      "id": "ai-analysis",
+      "name": "AI Analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [880, 300],
+      "description": "使用 Qwen AI 模型进行深度分析"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 生成完整 Markdown 报告\nconst inputData = $input.first().json;\nconst aiContent = inputData.choices?.[0]?.message?.content || 'AI 分析暂不可用';\nconst marketData = $(Market Analysis).first().json;\n\nconst report = `# 2025 年电商选品分析报告\n\n**生成时间**: ${new Date().toISOString()}\n**数据来源**: 电商平台公开交易数据\n**分析模型**: Qwen 3.5 397B (NVIDIA API)\n\n---\n\n## 执行摘要\n\n| 指标 | 数值 |\n|------|------|\n| 分析品类数 | ${marketData.summary.totalCategories} |\n| 总营收 | ¥${marketData.summary.totalRevenue} |\n| 总销量 | ${marketData.summary.totalSales} 件 |\n| 平均品类营收 | ¥${marketData.summary.avgRevenuePerCategory} |\n\n---\n\n## 一、市场概况\n\n### 1.1 整体规模\n\n2025 年电商平台数据显示，本次分析的 ${marketData.summary.totalCategories} 个主要品类实现总营收 **¥${marketData.summary.totalRevenue}**，总销量达 **${marketData.summary.totalSales} 件**。\n\n### 1.2 关键趋势\n\n${marketData.insights.map(i => `- ${i}`).join('\\n')}\n\n---\n\n## 二、TOP10 热销品类分析\n\n| 排名 | 品类 | 销量 | 营收 | 均价 | 评分 | 产品数 |\n|------|------|------|------|------|------|--------|\n${marketData.top10Categories.map((cat, i) => `| ${i+1} | ${cat.category} | ${cat.salesVolume} | ¥${cat.revenue} | ¥${cat.avgPrice} | ${cat.avgRating} | ${cat.productCount} |`).join('\\n')}\n\n---\n\n## 三、价格带分析\n\n| 价格带 | 品类数 | 总销量 | 总营收 |\n|--------|--------|--------|--------|\n${marketData.priceRangeAnalysis.map(pr => `| ${pr.range} | ${pr.categoryCount} | ${pr.totalSales.toLocaleString()} | ¥${pr.totalRevenue.toLocaleString()} |`).join('\\n')}\n\n### 最优价格区间建议\n\n根据数据分析，**中低价位 (100-300 元)** 是当前的主流消费区间，该价格带：\n- 覆盖品类数量最多\n- 消费者接受度高\n- 复购率相对较高\n\n---\n\n## 四、AI 深度分析\n\n${aiContent}\n\n---\n\n## 五、选品建议\n\n### 5.1 推荐品类\n\n基于销量、营收、评分和市场竞争度综合评估，推荐以下品类：\n\n1. **${marketData.top10Categories[0]?.category}** - 销量领先，市场需求旺盛\n2. **${marketData.top10Categories[1]?.category}** - 增长潜力大，竞争相对缓和\n3. **${marketData.top10Categories[2]?.category}** - 高评分，用户满意度高\n\n### 5.2 风险提示\n\n- ⚠️ 避免进入已饱和的高竞争品类\n- ⚠️ 注意价格战风险，尤其是低价位品类\n- ⚠️ 关注产品质量和售后服务，避免差评影响\n\n### 5.3 行动建议\n\n1. **短期**：聚焦 TOP3 推荐品类，快速测试市场反应\n2. **中期**：建立差异化竞争优势，打造品牌特色\n3. **长期**：持续监控市场趋势，灵活调整选品策略\n\n---\n\n## 附录：数据说明\n\n- **数据来源**：电商平台公开交易数据\n- **数据时间**：2025 年 1 月\n- **分析维度**：销量、营收、价格、评分、评论数\n- **覆盖平台**：天猫、京东、拼多多、抖音电商等\n\n---\n\n*本报告由 n8n 工作流自动生成，仅供参考，不构成投资建议。市场有风险，决策需谨慎。*\n`;\n\nconst fileName = `ecommerce-analysis-report-${new Date().toISOString().split('T')[0]}.md`;\n\nreturn [{ \n  json: { \n    report,\n    fileName,\n    generatedAt: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "report-generation",
+      "name": "Report Generation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1100, 300],
+      "description": "生成完整的 Markdown 分析报告"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "filePath": "/smpoo_code/aiUse/docs/n8n-ecommerce-analysis/reports/{{ $json.fileName }}",
+        "content": "={{ $json.report }}",
+        "options": {
+          "encoding": "utf8"
+        }
+      },
+      "id": "save-report",
+      "name": "Save Report",
+      "type": "n8n-nodes-base.writeBinaryFile",
+      "typeVersion": 1,
+      "position": [1320, 300],
+      "description": "保存报告到本地文件系统"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:5678/webhook/test-complete",
+        "options": {}
+      },
+      "id": "test-complete",
+      "name": "Test Complete",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1540, 300],
+      "description": "测试完成信号"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Read Local Data": {
+      "main": [
+        [
+          {
+            "node": "Data Cleaning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Cleaning": {
+      "main": [
+        [
+          {
+            "node": "Data Aggregation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Aggregation": {
+      "main": [
+        [
+          {
+            "node": "Market Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Market Analysis": {
+      "main": [
+        [
+          {
+            "node": "AI Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Analysis": {
+      "main": [
+        [
+          {
+            "node": "Report Generation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Generation": {
+      "main": [
+        [
+          {
+            "node": "Save Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Report": {
+      "main": [
+        [
+          {
+            "node": "Test Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "电商分析"
+    },
+    {
+      "name": "AI 分析"
+    },
+    {
+      "name": "本地测试"
+    }
+  ]
+}

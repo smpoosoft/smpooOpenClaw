@@ -1,0 +1,17 @@
+[
+  {
+    "content": "所有通过 eshop.md 或任何形式接收的任务，都必须经过 task-tracker 技能记录到 list.md",
+    "category": "tasks",
+    "tags": [
+      "rule",
+      "workflow",
+      "task-tracker"
+    ],
+    "metadata": {
+      "priority": "high",
+      "source": "user_instruction"
+    },
+    "id": "1772158293337",
+    "createdAt": "2026-02-27T02:11:33.%fZ"
+  }
+]

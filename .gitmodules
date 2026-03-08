@@ -1,0 +1,3 @@
+[submodule "project/smpooWeb"]
+	path = project/smpooWeb
+	url = git@github.com:smpoosoft/smpooWeb.git

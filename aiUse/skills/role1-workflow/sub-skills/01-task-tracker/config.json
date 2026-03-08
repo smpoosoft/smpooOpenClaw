@@ -1,0 +1,37 @@
+{
+  "listPath": "/smpoo_code/aiUse/docs/task/list.md",
+  "projectDir": "/smpoo_code/aiUse/docs/task/",
+  "taskRecognition": {
+    "layer1": {
+      "excludedPatterns": [
+        "今天天气如何",
+        "Python 是什么",
+        "你好",
+        "谢谢",
+        "你能做什么",
+        "测试",
+        "在吗",
+        "是什么",
+        "什么是",
+        "为什么",
+        "怎么样",
+        "如何理解",
+        "有什么区别"
+      ]
+    },
+    "layer2": {
+      "weights": {
+        "actionVerbs": 0.3,
+        "deliverables": 0.3,
+        "timeSpan": 0.2,
+        "traceability": 0.1,
+        "delegation": 0.1
+      },
+      "thresholds": {
+        "autoTrigger": 0.7,
+        "confirmation": 0.4,
+        "noTrigger": 0.4
+      }
+    }
+  }
+}

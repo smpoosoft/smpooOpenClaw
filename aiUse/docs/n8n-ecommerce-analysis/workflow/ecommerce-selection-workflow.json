@@ -1,0 +1,261 @@
+{
+  "name": "电商选品分析工作流 - 2025",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 300],
+      "description": "每 24 小时触发一次工作流"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.mockapi.io/api/v1/ecommerce-data/transactions",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "fetch-data",
+      "name": "Fetch E-commerce Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 300],
+      "description": "获取电商平台公开交易数据"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 数据清洗和预处理\nconst inputData = $input.all();\n\nconst cleanedData = inputData.map(item => {\n  const json = item.json;\n  \n  // 清洗逻辑\n  return {\n    productId: json.product_id || 'UNKNOWN',\n    productName: json.product_name || 'Unknown Product',\n    category: json.category || 'Uncategorized',\n    price: parseFloat(json.price) || 0,\n    salesVolume: parseInt(json.sales_volume) || 0,\n    revenue: parseFloat(json.revenue) || 0,\n    rating: parseFloat(json.rating) || 0,\n    reviewCount: parseInt(json.review_count) || 0,\n    transactionDate: json.transaction_date || new Date().toISOString(),\n    platform: json.platform || 'Unknown',\n    region: json.region || 'Unknown'\n  };\n});\n\n// 过滤无效数据\nconst validData = cleanedData.filter(item => \n  item.productId !== 'UNKNOWN' && \n  item.salesVolume > 0 &&\n  item.price > 0\n);\n\nreturn validData.map(item => ({ json: item }));"
+      },
+      "id": "data-cleaning",
+      "name": "Data Cleaning",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300],
+      "description": "清洗和标准化交易数据"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 数据聚合和分析\nconst inputData = $input.all();\n\n// 按品类聚合\nconst categoryStats = {};\ninputData.forEach(item => {\n  const cat = item.json.category;\n  if (!categoryStats[cat]) {\n    categoryStats[cat] = {\n      category: cat,\n      totalSales: 0,\n      totalRevenue: 0,\n      avgPrice: 0,\n      avgRating: 0,\n      productCount: 0,\n      prices: [],\n      ratings: []\n    };\n  }\n  categoryStats[cat].totalSales += item.json.salesVolume;\n  categoryStats[cat].totalRevenue += item.json.revenue;\n  categoryStats[cat].prices.push(item.json.price);\n  categoryStats[cat].ratings.push(item.json.rating);\n  categoryStats[cat].productCount++;\n});\n\n// 计算平均值\nObject.values(categoryStats).forEach(stat => {\n  stat.avgPrice = stat.prices.reduce((a, b) => a + b, 0) / stat.prices.length;\n  stat.avgRating = stat.ratings.reduce((a, b) => a + b, 0) / stat.ratings.length;\n  stat.avgPrice = Math.round(stat.avgPrice * 100) / 100;\n  stat.avgRating = Math.round(stat.avgRating * 2) / 2;\n});\n\n// 按销量排序\nconst sortedCategories = Object.values(categoryStats)\n  .sort((a, b) => b.totalSales - a.totalSales);\n\nreturn [{ json: { \n  categoryAnalysis: sortedCategories,\n  totalCategories: sortedCategories.length,\n  timestamp: new Date().toISOString()\n}}];"
+      },
+      "id": "data-aggregation",
+      "name": "Data Aggregation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 300],
+      "description": "按品类聚合和统计分析"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "entries": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "qwen/qwen3.5-397b-a17b"
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\":\"system\",\"content\":\"你是一位专业的电商数据分析师，擅长从交易数据中提取洞察和趋势。请分析以下电商数据并生成专业的选品分析报告。\"},{\"role\":\"user\",\"content\":\"{{ $json.categoryAnalysis }}\\n\\n请基于以上数据，分析:\\n1. TOP10 热销品类及其特点\\n2. 各品类的价格带分布和最优价格区间\\n3. 增长趋势和潜力品类\\n4. 竞争格局分析\\n5. 具体的选品建议和风险提示\"}]"
+            },
+            {
+              "name": "temperature",
+              "value": 0.7
+            },
+            {
+              "name": "max_tokens",
+              "value": 4000
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ai-analysis",
+      "name": "AI Analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [880, 300],
+      "description": "使用 Qwen AI 模型进行深度分析",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "nvidia-api-key",
+          "name": "NVIDIA API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 生成 Markdown 报告\nconst aiResult = $input.first().json;\nconst analysis = aiResult.choices?.[0]?.message?.content || '分析失败';\n\nconst report = `# 2025 年电商选品分析报告\n\n**生成时间**: ${new Date().toISOString()}\n\n---\n\n## 执行摘要\n\n本报告基于 2025 年电商平台公开交易数据，通过 AI 深度分析生成选品建议。\n\n---\n\n## AI 深度分析\n\n${analysis}\n\n---\n\n## 数据说明\n\n- 数据来源：电商平台公开交易数据\n- 分析模型：Qwen 3.5 397B\n- 分析维度：品类趋势、价格带、竞争格局\n\n---\n\n## 免责声明\n\n本报告仅供参考，不构成投资建议。市场有风险，决策需谨慎。`;\n\nreturn [{ json: { \n  report: report,\n  reportTitle: '2025 年电商选品分析报告',\n  generatedAt: new Date().toISOString(),\n  fileName: `ecommerce-analysis-report-${new Date().toISOString().split('T')[0]}.md`\n}}];"
+      },
+      "id": "report-generation",
+      "name": "Report Generation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1100, 300],
+      "description": "生成 Markdown 格式分析报告"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "filePath": "/smpoo_code/aiUse/docs/n8n-ecommerce-analysis/reports/{{ $json.fileName }}",
+        "content": "={{ $json.report }}",
+        "options": {
+          "encoding": "utf8",
+          "createParentPath": true
+        }
+      },
+      "id": "save-report",
+      "name": "Save Report",
+      "type": "n8n-nodes-base.writeBinaryFile",
+      "typeVersion": 1,
+      "position": [1320, 300],
+      "description": "保存报告到本地文件系统"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.feishu.cn/open-apis/bot/v2/hook/YOUR_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\\\"msg_type\\\":\\\"text\\\",\\\"content\\\":{\\\"text\\\":\\\"📊 2025 电商选品分析报告已生成\\\\n\\\\n文件：{{ $json.fileName }}\\\\n时间：{{ $json.generatedAt }}\\\"}}}",
+        "options": {}
+      },
+      "id": "notify-complete",
+      "name": "Notify Complete",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1540, 300],
+      "description": "发送完成通知到飞书"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch E-commerce Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch E-commerce Data": {
+      "main": [
+        [
+          {
+            "node": "Data Cleaning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Cleaning": {
+      "main": [
+        [
+          {
+            "node": "Data Aggregation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Aggregation": {
+      "main": [
+        [
+          {
+            "node": "AI Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Analysis": {
+      "main": [
+        [
+          {
+            "node": "Report Generation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Generation": {
+      "main": [
+        [
+          {
+            "node": "Save Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Report": {
+      "main": [
+        [
+          {
+            "node": "Notify Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "local"
+  },
+  "tags": [
+    {
+      "name": "电商分析",
+      "createdAt": "2026-03-01T00:00:00.000Z"
+    },
+    {
+      "name": "AI 分析",
+      "createdAt": "2026-03-01T00:00:00.000Z"
+    }
+  ]
+}
